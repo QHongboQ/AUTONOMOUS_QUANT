@@ -21,3 +21,15 @@ Install the exact leaf dependency in an isolated environment and run:
 ```text
 python -m unittest discover -s tests -v
 ```
+
+## Continuous integration
+
+[`pr-ci.yml`](../../../../.github/workflows/pr-ci.yml) runs the same command on
+every pull request that targets `main`. It uses an official GitHub-hosted
+Ubuntu runner with Python 3.11 and this leaf's pinned `exchange_calendars`
+dependency, holds read-only `contents: read` permissions, reads no secrets,
+uses no self-hosted runner, fails the job after 10 minutes, and cancels a
+superseded run for the same pull request.
+
+The job passes only when every test passes; a failing test turns the pull
+request check red and its log names the failing test method.
