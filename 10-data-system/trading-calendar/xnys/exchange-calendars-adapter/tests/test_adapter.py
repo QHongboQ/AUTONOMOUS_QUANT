@@ -64,6 +64,38 @@ class XnysCalendarAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sessions_in_range("2024-07-04", "2024-07-05")
 
+    def test_reversed_range_start_after_end_fails_closed(self):
+        # Both endpoints are real XNYS sessions, so the only reason to reject
+        # this request is the reversed interval order itself.
+        self.assertTrue(is_session("2024-07-01"))
+        self.assertTrue(is_session("2024-07-05"))
+        with self.assertRaises(ValueError) as raised:
+            sessions_in_range("2024-07-05", "2024-07-01")
+        self.assertIn("must not be after", str(raised.exception))
+
+    def test_adjacent_session_calls_reject_non_session_input(self):
+        # previous_session()/next_session() take a session, not an arbitrary
+        # date: a non-session date must be rejected instead of being silently
+        # resolved to a neighbour. The pinned upstream calendar still resolves
+        # those dates when a direction is passed explicitly, which proves the
+        # rejection is the adapter's direction policy rather than a gap.
+        non_sessions = {
+            "2024-07-04": ("2024-07-03", "2024-07-05"),  # Independence Day
+            "2024-07-06": ("2024-07-05", "2024-07-08"),  # Saturday
+            "2024-07-07": ("2024-07-05", "2024-07-08"),  # Sunday
+        }
+        for value, (expected_previous, expected_next) in non_sessions.items():
+            with self.subTest(value=value):
+                self.assertFalse(is_session(value))
+                with self.assertRaises(ValueError) as raised:
+                    previous_session(value)
+                self.assertIn("direction=none", str(raised.exception))
+                with self.assertRaises(ValueError) as raised:
+                    next_session(value)
+                self.assertIn("direction=none", str(raised.exception))
+                self.assertEqual(date_to_session(value, "previous"), expected_previous)
+                self.assertEqual(date_to_session(value, "next"), expected_next)
+
     def test_all_accepted_identity_dates_are_xnys_sessions(self):
         self.assertEqual(len(ACCEPTED_IDENTITY_EFFECTIVE_SESSIONS), 20)
         for session in ACCEPTED_IDENTITY_EFFECTIVE_SESSIONS:
