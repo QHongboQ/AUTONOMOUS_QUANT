@@ -1,0 +1,57 @@
+name: PR CI (XNYS trading-calendar adapter)
+
+# Minimal, repeatable, public-data-only pull-request CI.
+#
+# Scope: the XNYS exchange_calendars leaf at
+#   10-data-system/trading-calendar/xnys/exchange-calendars-adapter
+# This workflow runs that leaf's existing unit tests only. It is not a general
+# test framework, does not touch frozen P2/P8/P9 contracts, and requires no
+# secrets, broker credentials, SEC credentials, private data, or self-hosted
+# runner.
+
+on:
+  # Only pull requests that target main. Untrusted PR code runs through the
+  # plain pull_request event, never pull_request_target.
+  pull_request:
+    branches:
+      - main
+
+# Least privilege: read repository content and nothing else. No secrets are
+# read, so fork PRs behave exactly like branch PRs.
+permissions:
+  contents: read
+
+# At most one run per pull request: a new push cancels the superseded run
+# instead of accumulating unbounded workflow runs.
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  xnys-adapter-tests:
+    name: XNYS adapter unit tests (Python 3.11)
+    # GitHub-hosted runner only; never self-hosted.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        # The adapter's documented local command runs from the leaf directory.
+        working-directory: 10-data-system/trading-calendar/xnys/exchange-calendars-adapter
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install the leaf's pinned dependency
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -m pip show exchange_calendars
+
+      - name: Run XNYS adapter unit tests
+        run: python -m unittest discover -s tests -v
